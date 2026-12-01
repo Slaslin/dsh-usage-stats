@@ -3,17 +3,28 @@
 Three steps: publish to npm, list it in the community catalog, and let users
 install it from the harness.
 
+The package is `@tian12317/dsh-usage-stats` — the unscoped name
+`dsh-usage-stats` was already taken on npm by an unrelated plugin, so the
+package lives under the author's scope with `publishConfig.access: public`.
+
 ## 1. Publish the package
 
 ```sh
-npm login                      # once
-npm publish                    # publishes the version in package.json
+npm login --registry=https://registry.npmjs.org      # once
+npm publish --registry=https://registry.npmjs.org
 ```
 
-The manifest is already npm-ready: `license`, `repository`, `homepage`, `files`
-and `keywords` are set, and `npm pack --dry-run` ships 12 files (~136 kB). Bump
-the version through the release script so the tag, the commit and the manifest
-never drift:
+Publishing needs 2FA: either answer npm's one-time-password prompt, or create a
+**granular access token with “Bypass 2FA”** and export it:
+
+```sh
+NODE_AUTH_TOKEN=npm_xxx npm publish --registry=https://registry.npmjs.org
+```
+
+The manifest is npm-ready: `license`, `repository`, `homepage`, `files`,
+`keywords`, `publishConfig` and `engines` are set, and `npm pack --dry-run`
+ships 12 files (~136 kB). Bump the version through the release script so the
+tag, the commit and the manifest never drift:
 
 ```sh
 node scripts/release.mjs patch "fix: …"

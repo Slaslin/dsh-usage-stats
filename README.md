@@ -1,5 +1,8 @@
 # dsh-usage-stats
 
+[![npm](https://img.shields.io/npm/v/@tian12317/dsh-usage-stats)](https://www.npmjs.com/package/@tian12317/dsh-usage-stats)
+[![license](https://img.shields.io/npm/l/@tian12317/dsh-usage-stats)](LICENSE)
+
 Usage statistics for **DeepSeek Harness** — a **用量 / Usage** tab beside the
 conversation views that puts Harness, Codex CLI and Claude Code in one ledger:
 per-request tokens, cache hit, estimated cost, output speed, first-token time,
@@ -45,11 +48,10 @@ cold scan of this machine's ~0.9 GB of logs takes a few seconds.
 ## Install
 
 ```sh
-# inside the profile you use
-dsh plugin add dsh-usage-stats      # after it is published to npm
+dsh plugin add @tian12317/dsh-usage-stats
 ```
 
-Until then, install the directory you cloned:
+Or from the repository, which links the checkout so a `git pull` is enough:
 
 ```
 Plugins → Add plugin → pick the repository directory
