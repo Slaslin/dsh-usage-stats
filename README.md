@@ -30,6 +30,14 @@ provider quota, and a trend you can filter by range, provider and model.
 | Codex CLI | `~/.codex/sessions/**/*.jsonl[.zst]` | `token_usage_record.usage` / `event_msg:token_count` |
 | Claude Code | `~/.claude/projects/**/*.jsonl` | `assistant.message.usage` |
 
+**The provider column is the route a call actually went through**, not the
+model vendor: the Harness route id (`opencode-go`), the Codex `base_url` host
+(`127.0.0.1:15721` → 本地代理), the Claude `ANTHROPIC_BASE_URL` host
+(`linkai.pics` → LinkAI). Label them in `providers[].routes` / `providerHosts`;
+a call with no route shows as 未标注 instead of being credited to the model
+vendor. Prices sync from `models.dev` once a day, and an explicit `pricing`
+entry overrides list price for the route that charges something else.
+
 Everything is read-only. Parsed per-file digests are cached by `size + mtime`
 in `~/.dsh/usage-stats/ledger.json`, so rescans only touch changed files; the
 cold scan of this machine's ~0.9 GB of logs takes a few seconds.

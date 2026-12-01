@@ -3,6 +3,23 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.3.0 — 2026-12-01
+
+Provider identity and price sync.
+
+- **A provider is now the route a call actually went through**, not the model
+  vendor: Harness logs its route id (`opencode-go`), Codex its `base_url` host
+  (a local proxy, a relay, …), Claude Code its `ANTHROPIC_BASE_URL` host. Each
+  is labelled through `providers[].routes`, `providerHosts`, `routeLabels`, and
+  finally `modelRoutes`; a call with no route shows as 未标注 instead of being
+  attributed to the model vendor.
+- **Daily price sync** from `models.dev` (`pricingUrl`, `pricingRefreshHours`,
+  `usdToCny`), cached in the ledger with the model count exposed in the tab. An
+  explicit `pricing` entry still wins, because a relay's price is not list price.
+- Ledger schema v2 (records carry the route); the first scan after upgrading
+  rebuilds it.
+- The tab shows the price source and date next to the scan time.
+
 ## 0.2.0 — 2026-12-01
 
 Dashboard release: the tab becomes a real statistics surface.

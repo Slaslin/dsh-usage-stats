@@ -43,10 +43,48 @@ Normalization rules that matter:
 - Token totals are `uncached input + cache read + cache write + output`, i.e. the
   volume actually billed, not the context size.
 - Cache-hit rate is `cache read / (uncached + cache read + cache write)`.
-- The provider label is derived from the model id (DeepSeek, Anthropic, OpenAI,
-  Zhipu, Moonshot, Alibaba, Google, xAI, Xiaomi, MiniMax, StepFun, ByteDance),
-  so a relay serving `deepseek-*` under a different route still groups as
-  DeepSeek.
+
+## Provider identity
+
+A provider is the **route the call went through**, which each CLI records in its
+own way:
+
+| Source | Route source | Example |
+| --- | --- | --- |
+| Harness | `request/header.config.provider` | `opencode-go` |
+| Codex CLI | `[model_providers.*] base_url` in `~/.codex/config.toml` (falling back to `session_meta.model_provider`) | `127.0.0.1:15721` |
+| Claude Code | `env.ANTHROPIC_BASE_URL` in `~/.claude/settings.json` | `linkai.pics` |
+
+Labels resolve in this order, and a call that matches none is shown as 未标注
+rather than being credited to the model vendor:
+
+1. `providers[].routes` — a quota provider claiming that route id
+2. `routeLabels` — raw route id → label
+3. `providerHosts` — base-URL host → label
+4. `providers[].models` — model glob when the log carried no route
+5. `modelRoutes` — explicit `{ match, provider }` rules
+
+Because a relay can serve `deepseek-*` or `claude-*` under its own base URL, the
+model name never decides the provider on its own.
+
+## Pricing
+
+`models.dev` is fetched at most once per `pricingRefreshHours` (default 24) and
+cached in the ledger; the tab shows the source and the date. Resolution order
+for one model:
+
+1. `pricing` — an explicit entry, CNY per 1M, substring-matched. This is the
+   operator saying what the route actually charges.
+2. the synced `models.dev` table (USD list price × `usdToCny`)
+3. the built-in family table below
+
+| Model family | miss input | cached input | output |
+| --- | --- | --- | --- |
+| `deepseek*` | 2 | 0.2 | 8 |
+| `claude-opus*` | 35.5 | 3.55 | 177.5 |
+| `claude-sonnet*` | 21.3 | 2.13 | 106.5 |
+| `claude-haiku*` | 7.1 | 0.71 | 35.5 |
+| `gpt-5*`, `codex-auto-review` | 8.9 | 0.89 | 71 |
 
 ## Provider quota
 
@@ -74,21 +112,12 @@ and a provider without a resolvable key shows 未配置密钥 instead of disappe
 
 ## Cost is an estimate
 
-Prices are CNY per 1M tokens, resolved by model-name prefix:
-
-| Model family | miss input | cached input | output |
-| --- | --- | --- | --- |
-| `deepseek*` | 2 | 0.2 | 8 |
-| `claude-opus*` | 35.5 | 3.55 | 177.5 |
-| `claude-sonnet*` | 21.3 | 2.13 | 106.5 |
-| `claude-haiku*` | 7.1 | 0.71 | 35.5 |
-| `gpt-5*`, `codex-auto-review` | 8.9 | 0.89 | 71 |
-
-The Claude rows are fitted from Claude Code's own `cost-state` snapshots on this
-machine (residual 0 at $5 / $25 / $0.50 per 1M); everything else is list price
-converted at ¥7.1/$1. Override any family in `pricing` with
-`{ "<model-substring>": { "in": 0, "cacheRead": 0, "out": 0 } }` — CNY per 1M
-tokens. Treat the card as a comparison, never as a bill.
+Prices resolve per model (see Pricing above): an explicit `pricing` entry wins,
+then the daily `models.dev` table, then the built-in family table. The Claude
+rows in the built-in table were fitted from Claude Code's own `cost-state`
+snapshots on this machine (residual 0 at $5 / $25 / $0.50 per 1M), which is what
+a relay may charge even though list price differs. Treat the card as a
+comparison, never as a bill.
 
 ## Caching and rescanning
 
