@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Usage statistics",
+    "description": "A 用量/Usage tab beside the conversation views: today and last-24-hour spend, provider quota, a smooth trend chart, and per-request tokens, cache hit, estimated cost, speed and first-token time from DeepSeek Harness, Codex CLI and Claude Code, filterable by source, provider and model.",
+    "detail": "docs/DETAIL.md"
+  }
+}

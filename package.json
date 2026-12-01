@@ -1,0 +1,61 @@
+{
+  "name": "dsh-usage-stats",
+  "version": "0.2.0",
+  "description": "Usage statistics for DeepSeek Harness: a 用量/Usage tab with per-request tokens, cache hit, estimated cost, speed and first-token time from Harness, Codex CLI and Claude Code, plus provider quota and a filterable trend chart.",
+  "keywords": [
+    "deepseek-harness",
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "usage",
+    "token-usage",
+    "cost-tracking",
+    "quota",
+    "codex",
+    "claude-code"
+  ],
+  "license": "MIT",
+  "author": "dsh-usage-stats contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<your-account>/dsh-usage-stats.git"
+  },
+  "homepage": "https://github.com/<your-account>/dsh-usage-stats#readme",
+  "bugs": {
+    "url": "https://github.com/<your-account>/dsh-usage-stats/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# Usage statistics bundle: one Host row serving the aggregated data, one Web
+# tab rendering it. All paths default to the current user's home.
+- insert:
+    - id: dsh-usage-stats
+      name: dsh-usage-stats
+      config:
+        # Leave null to use ~/.dsh/sessions, ~/.codex/sessions, ~/.claude/projects.
+        dshSessionsDir: null
+        codexSessionsDir: null
+        claudeProjectsDir: null
+        # How long a completed scan stays fresh before the next request rescans.
+        refreshSeconds: 180
+        # Rows returned to the browser, newest first.
+        maxSteps: 400
+        # CNY per 1M tokens; override any model family. miss input / cached input / output.
+        pricing: {}
+        # Quota probes shown above the trend. Each needs an endpoint that answers
+        # the same { usage: { rolling, weekly, monthly } } shape and a credential
+        # reference holding its API key.
+        providers:
+          - id: opencode-go
+            label: OpenCode Go
+            endpoint: https://opencode.ai/zen/go/v1/usage
+            apiKeyRef: OPENCODE_GO_API_KEY
