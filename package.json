@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "dsh-usage-stats",
   "version": "0.2.0",
-  "description": "Usage statistics for DeepSeek Harness: a 用量/Usage tab with per-request tokens, cache hit, estimated cost, speed and first-token time from Harness, Codex CLI and Claude Code, plus provider quota and a filterable trend chart.",
+  "description": "Usage statistics for DeepSeek Harness: a 鐢ㄩ噺/Usage tab with per-request tokens, cache hit, estimated cost, speed and first-token time from Harness, Codex CLI and Claude Code, plus provider quota and a filterable trend chart.",
   "keywords": [
     "deepseek-harness",
     "deepseek",
@@ -18,11 +18,11 @@
   "author": "dsh-usage-stats contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/<your-account>/dsh-usage-stats.git"
+    "url": "git+https://github.com/Slaslin/dsh-usage-stats.git"
   },
-  "homepage": "https://github.com/<your-account>/dsh-usage-stats#readme",
+  "homepage": "https://github.com/Slaslin/dsh-usage-stats#readme",
   "bugs": {
-    "url": "https://github.com/<your-account>/dsh-usage-stats/issues"
+    "url": "https://github.com/Slaslin/dsh-usage-stats/issues"
   },
   "type": "module",
   "exports": {

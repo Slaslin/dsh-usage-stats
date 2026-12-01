@@ -12,13 +12,29 @@
         refreshSeconds: 180
         # Rows returned to the browser, newest first.
         maxSteps: 400
-        # CNY per 1M tokens; override any model family. miss input / cached input / output.
-        pricing: {}
-        # Quota probes shown above the trend. Each needs an endpoint that answers
-        # the same { usage: { rolling, weekly, monthly } } shape and a credential
-        # reference holding its API key.
+        # CNY per 1M tokens; an entry here always wins over the synced list price
+        # (it is what this route actually charges).
+        pricing:
+          claude-opus: { in: 35.5, cacheRead: 3.55, out: 177.5 }
+        # Daily price sync from models.dev (USD list price → CNY at usdToCny).
+        pricingUrl: https://models.dev/api.json
+        pricingRefreshHours: 24
+        usdToCny: 7.1
+        # A provider is the route a call actually went through, not the model
+        # vendor: Harness route id, Codex base-URL host, Claude base-URL host.
+        # Each entry below is both a quota probe and a provider label.
         providers:
           - id: opencode-go
             label: OpenCode Go
             endpoint: https://opencode.ai/zen/go/v1/usage
             apiKeyRef: OPENCODE_GO_API_KEY
+            routes: [opencode-go]
+            models: ["deepseek-*"]
+        # Extra labels for base-URL hosts (Claude ANTHROPIC_BASE_URL / Codex base_url).
+        providerHosts:
+          linkai.pics: LinkAI
+          "127.0.0.1:15721": 本地代理
+        # Rename a raw Harness route id when it is not covered by a provider.
+        routeLabels: {}
+        # Last resort: map a model id to a provider when no route was logged.
+        modelRoutes: []

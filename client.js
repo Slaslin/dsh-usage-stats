@@ -27,6 +27,9 @@ window.__ModuleLoader__.load({
         'page.refresh': 'Refresh',
         'page.scanning': 'Scanning {phase}…',
         'page.scanned': 'Scanned {time}',
+        'pricing.synced': 'Prices: models.dev · {time}',
+        'pricing.builtin': 'Prices: built-in table',
+        'provider.unknown': 'Unlabelled',
         'range.today': 'Today',
         'range.24h': '24 h',
         'range.7d': '7 days',
@@ -88,6 +91,9 @@ window.__ModuleLoader__.load({
         'page.refresh': '刷新',
         'page.scanning': '正在扫描 {phase}…',
         'page.scanned': '扫描于 {time}',
+        'pricing.synced': '价格：models.dev · {time}',
+        'pricing.builtin': '价格：内置价目表',
+        'provider.unknown': '未标注',
         'range.today': '今天',
         'range.24h': '近 24 小时',
         'range.7d': '近 7 天',
@@ -571,7 +577,7 @@ window.__ModuleLoader__.load({
             onChange: event => { setProvider(event.target.value); setModel('all'); },
           },
           h('option', { value: 'all' }, `${t('filter.provider')}：${t('filter.all')}`),
-          facets.providers.map(entry => h('option', { key: entry.id, value: entry.id }, `${entry.id} (${entry.count})`))),
+          facets.providers.map(entry => h('option', { key: entry.id, value: entry.id }, `${entry.id === 'unknown' ? t('provider.unknown') : entry.id} (${entry.count})`))),
           h('select', {
             className: 'dsus-select',
             value: model,
@@ -581,6 +587,12 @@ window.__ModuleLoader__.load({
           h('option', { value: 'all' }, `${t('filter.model')}：${t('filter.all')}`),
           facets.models.map(entry => h('option', { key: entry.id, value: entry.id }, `${entry.id} (${entry.count})`))),
           h('span', { className: 'dsus-spacer' }),
+          h('span', { className: 'dsus-note' },
+            data && data.pricing
+              ? (data.pricing.source === 'models.dev'
+                ? t('pricing.synced', { time: formatDay(data.pricing.at) })
+                : t('pricing.builtin'))
+              : ''),
           h('span', { className: 'dsus-note' },
             scanning
               ? t('page.scanning', { phase: progress ? `${progress.phase} ${progress.done}/${progress.total}` : '…' })
@@ -644,7 +656,7 @@ window.__ModuleLoader__.load({
                       h('td', {}, formatClock(step.ts)),
                       h('td', {}, h(SourceDot, { source: step.source })),
                       h('td', { className: 'dsus-model', title: step.model }, step.model || '—'),
-                      h('td', {}, step.provider || '—'),
+                      h('td', {}, step.provider === 'unknown' || step.provider === '' ? t('provider.unknown') : step.provider),
                       h('td', { className: 'dsus-num' }, formatTokens(step.input)),
                       h('td', { className: 'dsus-num' }, formatTokens(step.output)),
                       h('td', { className: 'dsus-num' }, formatTokens(step.cacheRead)),

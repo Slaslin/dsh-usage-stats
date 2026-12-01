@@ -20,7 +20,7 @@ import { createInterface } from 'node:readline'
 import { createZstdDecompress } from 'node:zlib'
 
 const ROUTE = '/dsh-usage-stats/data'
-const LEDGER_VERSION = 1
+const LEDGER_VERSION = 2
 const SOURCES = ['dsh', 'codex', 'claude']
 
 /** CNY per 1M tokens: miss input, cached input, output. Longest prefix wins. */
@@ -51,31 +51,9 @@ function priceFor(model, overrides) {
   return [2, 0.2, 8]
 }
 
-/** Provider label from a model id; the first matching rule wins. */
-const PROVIDER_RULES = [
-  [/deepseek/, 'DeepSeek'],
-  [/claude|anthropic/, 'Anthropic'],
-  [/gpt|codex|^o[34]|-o[34]/, 'OpenAI'],
-  [/glm|zhipu|bigmodel/, 'Zhipu'],
-  [/kimi|moonshot/, 'Moonshot'],
-  [/qwen|tongyi|dashscope/, 'Alibaba'],
-  [/gemini|google/, 'Google'],
-  [/grok|xai/, 'xAI'],
-  [/mimo/, 'Xiaomi'],
-  [/minimax/, 'MiniMax'],
-  [/step/, 'StepFun'],
-  [/doubao|volc/, 'ByteDance'],
-]
-
-function providerOf(model) {
-  const key = String(model ?? '').toLowerCase()
-  for (const [pattern, label] of PROVIDER_RULES) if (pattern.test(key)) return label
-  return 'Other'
-}
-
-/** One record: [ts, source, model, uncachedInput, cacheRead, cacheWrite, output, durationMs, ttftMs]. */
-function record(ts, source, model, uncached, cacheRead, cacheWrite, output, durationMs, ttftMs) {
-  return [ts, source, model ?? '', Math.max(0, uncached | 0), Math.max(0, cacheRead | 0), Math.max(0, cacheWrite | 0), Math.max(0, output | 0), durationMs ?? null, ttftMs ?? null]
+/** One record: [ts, source, model, route, uncachedInput, cacheRead, cacheWrite, output, durationMs, ttftMs]. */
+function record(ts, source, model, route, uncached, cacheRead, cacheWrite, output, durationMs, ttftMs) {
+  return [ts, source, model ?? '', route ?? '', Math.max(0, uncached | 0), Math.max(0, cacheRead | 0), Math.max(0, cacheWrite | 0), Math.max(0, output | 0), durationMs ?? null, ttftMs ?? null]
 }
 
 /** Yield one parsed JSON object per line of a (possibly zstd) file. */
@@ -117,9 +95,10 @@ async function listFiles(root, match, depth = 6, acc = []) {
  * consumed from a small multiset (the pair can be 30 s apart, never adjacent).
  * Timing comes from the first emitted output item of the call.
  */
-async function readCodexFile(file) {
+async function readCodexFile(file, routeHint) {
   const records = []
   let model = 'codex'
+  let route = routeHint ?? ''
   let previousTs = null
   let call = null
   const pending = new Map()
@@ -175,6 +154,7 @@ async function readCodexFile(file) {
       ts,
       'codex',
       model,
+      route,
       usage.uncached,
       usage.cacheRead,
       usage.cacheWrite,
@@ -200,6 +180,7 @@ async function readCodexFile(file) {
       const provenance = payload.base_instructions?.provenance?.model
       if (typeof payload.model === 'string') model = payload.model
       else if (typeof provenance === 'string' && model === 'codex') model = provenance
+      if (typeof payload.model_provider === 'string' && payload.model_provider !== '' && route === '') route = payload.model_provider
       if (Number.isFinite(ts)) previousTs = ts
       continue
     }
@@ -263,10 +244,11 @@ async function readCodexFile(file) {
  * unfinished blocks carry zero usage — so rows are grouped by message id and
  * the row with the largest token total wins.
  */
-async function readClaudeFile(file) {
+async function readClaudeFile(file, routeHint) {
   const records = []
   let group = null
   let previousTs = null
+  const route = routeHint ?? ''
   const flush = () => {
     if (group === null) return
     const last = group.last
@@ -277,6 +259,7 @@ async function readClaudeFile(file) {
         group.ts,
         'claude',
         group.model,
+        route,
         group.uncached,
         group.cacheRead,
         group.cacheWrite,
@@ -375,7 +358,8 @@ async function readDshSession(persistence, id) {
       records.push(record(
         event.time,
         'dsh',
-        provider !== '' ? `${model}` : model,
+        model,
+        provider,
         Number(usage.inputTokens) || 0,
         Number(usage.cacheReadTokens) || 0,
         Number(usage.cacheWriteTokens) || 0,
@@ -393,7 +377,19 @@ async function readDshSession(persistence, id) {
 }
 
 function emptyLedger() {
-  return { version: LEDGER_VERSION, files: {}, dsh: {} }
+  return { version: LEDGER_VERSION, files: {}, dsh: {}, pricing: null }
+}
+
+/** Simple `*` glob match against a lowercase model id. */
+function globMatches(pattern, value) {
+  if (typeof pattern !== 'string' || pattern === '') return false
+  const escaped = pattern.toLowerCase().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+  try { return new RegExp(`^${escaped}$`).test(value) } catch { return false }
+}
+
+/** Host (and port) of a base URL, used as the route identity. */
+function hostOf(url) {
+  try { return new URL(url).host } catch { return String(url) }
 }
 
 /**
@@ -410,6 +406,13 @@ function createReader(ctx, config) {
   const refreshMs = Math.max(30, Number(config?.refreshSeconds) || 180) * 1000
   const maxSteps = Math.max(20, Number(config?.maxSteps) || 400)
   const pricing = config?.pricing ?? {}
+  const pricingUrl = config?.pricingUrl === undefined ? 'https://models.dev/api.json' : config.pricingUrl
+  const pricingRefreshMs = Math.max(1, Number(config?.pricingRefreshHours) || 24) * 3600000
+  const usdToCny = Number(config?.usdToCny) || 7.1
+  const routeLabels = config?.routeLabels ?? {}
+  const providerHosts = config?.providerHosts ?? {}
+  const modelRoutes = Array.isArray(config?.modelRoutes) ? config.modelRoutes : []
+  const quotaProviders = Array.isArray(config?.providers) ? config.providers : []
 
   const state = {
     ledger: emptyLedger(),
@@ -418,6 +421,12 @@ function createReader(ctx, config) {
     scannedAt: 0,
     progress: null,
     error: null,
+    dshDebug: null,
+    pricingAt: 0,
+    pricingTable: null,
+    pricingError: null,
+    priceMemo: new Map(),
+    routeHints: { codex: '', claude: '' },
   }
 
   async function loadLedger() {
@@ -427,7 +436,12 @@ function createReader(ctx, config) {
       const text = await fsp.readFile(ledgerPath, 'utf8')
       const parsed = JSON.parse(text)
       if (parsed !== null && typeof parsed === 'object' && parsed.version === LEDGER_VERSION) {
-        state.ledger = { version: LEDGER_VERSION, files: parsed.files ?? {}, dsh: parsed.dsh ?? {} }
+        state.ledger = { version: LEDGER_VERSION, files: parsed.files ?? {}, dsh: parsed.dsh ?? {}, pricing: parsed.pricing ?? null }
+        const pricingCache = parsed.pricing
+        if (pricingCache !== null && typeof pricingCache === 'object' && typeof pricingCache.table === 'object') {
+          state.pricingTable = pricingCache.table
+          state.pricingAt = Number(pricingCache.at) || 0
+        }
       }
     } catch { /* first run or unreadable ledger: start empty */ }
   }
@@ -435,6 +449,7 @@ function createReader(ctx, config) {
   async function saveLedger() {
     try {
       await fsp.mkdir(dirname(ledgerPath), { recursive: true })
+      state.ledger.pricing = state.pricingTable === null ? null : { at: state.pricingAt, table: state.pricingTable }
       const text = JSON.stringify(state.ledger)
       const temp = `${ledgerPath}.${process.pid}.tmp`
       await fsp.writeFile(temp, text, 'utf8')
@@ -442,6 +457,117 @@ function createReader(ctx, config) {
     } catch (error) {
       ctx.logger?.warn?.('usage-stats: ledger write failed', error)
     }
+  }
+
+  /** Read each CLI's own base URL so a call's provider is the route it used. */
+  async function refreshRouteHints() {
+    const hints = { codex: '', claude: '' }
+    try {
+      const text = await fsp.readFile(join(homedir(), '.claude', 'settings.json'), 'utf8')
+      const settings = JSON.parse(text)
+      const base = settings?.env?.ANTHROPIC_BASE_URL
+      if (typeof base === 'string' && base !== '') hints.claude = hostOf(base)
+    } catch { /* no Claude settings */ }
+    try {
+      const text = await fsp.readFile(join(homedir(), '.codex', 'config.toml'), 'utf8')
+      const match = /base_url\s*=\s*"([^"]+)"/.exec(text)
+      if (match !== null) hints.codex = hostOf(match[1])
+    } catch { /* no Codex config */ }
+    state.routeHints = hints
+  }
+
+  /** Refresh the synced price table at most once per `pricingRefreshHours`. */
+  async function refreshPricing() {
+    if (pricingUrl === null || pricingUrl === '') return
+    if (state.pricingTable !== null && Date.now() - state.pricingAt < pricingRefreshMs) return
+    try {
+      const response = await fetch(pricingUrl, { signal: AbortSignal.timeout(30000) })
+      if (!response.ok) { state.pricingError = `HTTP ${response.status}`; return }
+      const body = await response.json()
+      const table = {}
+      for (const provider of Object.values(body ?? {})) {
+        const models = provider?.models
+        if (models === null || typeof models !== 'object') continue
+        for (const [id, entry] of Object.entries(models)) {
+          const cost = entry?.cost
+          if (cost === null || typeof cost !== 'object') continue
+          const input = Number(cost.input)
+          const output = Number(cost.output)
+          if (!Number.isFinite(input) || !Number.isFinite(output)) continue
+          const cacheRead = Number(cost.cache_read)
+          table[String(id).toLowerCase()] = {
+            in: Math.round(input * usdToCny * 1000) / 1000,
+            cacheRead: Math.round((Number.isFinite(cacheRead) ? cacheRead : input * 0.1) * usdToCny * 1000) / 1000,
+            out: Math.round(output * usdToCny * 1000) / 1000,
+          }
+        }
+      }
+      if (Object.keys(table).length > 0) {
+        state.pricingTable = table
+        state.pricingAt = Date.now()
+        state.pricingError = null
+        state.priceMemo.clear()
+        await saveLedger()
+      }
+    } catch (error) {
+      state.pricingError = String(error?.message ?? error)
+    }
+  }
+
+  /** Price for one model: explicit config override → synced table → built-in family table. */
+  function resolvePrice(model) {
+    const key = String(model ?? '').toLowerCase()
+    const memo = state.priceMemo
+    if (memo.has(key)) return memo.get(key)
+    let resolved
+    // An explicit `pricing` entry always wins: it is the operator saying what
+    // this route actually charges, which list price cannot know.
+    for (const [name, price] of Object.entries(pricing)) {
+      if (key.includes(String(name).toLowerCase()) && price !== null && typeof price === 'object') {
+        resolved = { in: Number(price.in) || 0, cacheRead: Number(price.cacheRead) || 0, out: Number(price.out) || 0 }
+        break
+      }
+    }
+    const table = state.pricingTable
+    if (resolved === undefined && table !== null && key !== '') {
+      if (table[key] !== undefined) resolved = table[key]
+      else {
+        let best = null
+        for (const [id, price] of Object.entries(table)) {
+          if (id.length >= 4 && key.startsWith(id) && (best === null || id.length > best.id.length)) best = { id, price }
+        }
+        if (best !== null) resolved = best.price
+      }
+    }
+    if (resolved === undefined) {
+      const [miss, cached, out] = priceFor(key, pricing)
+      resolved = { in: miss, cacheRead: cached, out }
+    }
+    memo.set(key, resolved)
+    return resolved
+  }
+
+  /** Display label for the provider a call went through. */
+  function labelFor(route, model) {
+    const raw = typeof route === 'string' ? route : ''
+    if (raw !== '') {
+      for (const provider of quotaProviders) {
+        if (Array.isArray(provider?.routes) && provider.routes.includes(raw)) return provider.label ?? provider.id ?? raw
+      }
+      if (routeLabels[raw] !== undefined) return String(routeLabels[raw])
+      if (providerHosts[raw] !== undefined) return String(providerHosts[raw])
+      return raw
+    }
+    const key = String(model ?? '').toLowerCase()
+    for (const provider of quotaProviders) {
+      for (const glob of Array.isArray(provider?.models) ? provider.models : []) {
+        if (globMatches(glob, key)) return provider.label ?? provider.id ?? ''
+      }
+    }
+    for (const rule of modelRoutes) {
+      if (globMatches(String(rule?.match ?? ''), key)) return String(rule.provider ?? '')
+    }
+    return ''
   }
 
   async function scanFiles(source, root, match, reader, progress) {
@@ -511,14 +637,18 @@ function createReader(ctx, config) {
 
   async function scanOnce() {
     await loadLedger()
+    await refreshRouteHints()
+    void refreshPricing()
     const progress = { phase: 'start', done: 0, total: 0 }
     state.progress = progress
     try {
       const codexFiles = await listFiles(codexDir, /\.jsonl(\.zst|\.zstd)?$/i)
       const claudeFiles = await listFiles(claudeDir, /\.jsonl$/i)
       progress.total = codexFiles.length + claudeFiles.length
-      await scanFiles('codex', codexDir, /\.jsonl(\.zst|\.zstd)?$/i, readCodexFile, progress)
-      await scanFiles('claude', claudeDir, /\.jsonl$/i, readClaudeFile, progress)
+      const codexHint = state.routeHints.codex
+      const claudeHint = state.routeHints.claude
+      await scanFiles('codex', codexDir, /\.jsonl(\.zst|\.zstd)?$/i, file => readCodexFile(file, codexHint), progress)
+      await scanFiles('claude', claudeDir, /\.jsonl$/i, file => readClaudeFile(file, claudeHint), progress)
       await scanDsh(progress)
       state.scannedAt = Date.now()
       state.error = null
@@ -554,7 +684,6 @@ function createReader(ctx, config) {
   }
 
   /** Quota probes declared in the bundle config (endpoint + credential ref). */
-  const quotaProviders = Array.isArray(config?.providers) ? config.providers : []
   const quotaCache = { at: 0, value: null }
 
   async function fetchQuota() {
@@ -632,15 +761,15 @@ function createReader(ctx, config) {
     const dayStart = midnight.getTime()
     const dayAgo = now - 86400000
 
-    for (const [ts, src, model, uncached, cached, cacheWrite, output, duration, ttft] of allRecords()) {
-      const [missPrice, cachePrice, outPrice] = priceFor(model, pricing)
-      const callCost = (uncached * missPrice + cached * cachePrice + cacheWrite * missPrice + output * outPrice) / 1e6
+    for (const [ts, src, model, route, uncached, cached, cacheWrite, output, duration, ttft] of allRecords()) {
+      const price = resolvePrice(model)
+      const callCost = (uncached * price.in + cached * price.cacheRead + cacheWrite * price.in + output * price.out) / 1e6
       const callTokens = uncached + cached + cacheWrite + output
       if (ts >= dayStart) { todayCost += callCost; todayCalls += 1; todayTokens += callTokens }
       if (ts >= dayAgo) { dayCost += callCost; dayCalls += 1; dayTokens += callTokens }
       if (ts < from || ts > to) continue
       if (source !== 'all' && src !== source) continue
-      const provider = providerOf(model)
+      const provider = labelFor(route, model) || 'unknown'
       facetProviders.set(provider, (facetProviders.get(provider) ?? 0) + 1)
       facetModels.set(model || 'unknown', (facetModels.get(model || 'unknown') ?? 0) + 1)
       if (modelFilter !== 'all' && (model || 'unknown') !== modelFilter) continue
@@ -688,6 +817,13 @@ function createReader(ctx, config) {
         providers: [...facetProviders.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count),
         models: [...facetModels.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count).slice(0, 60),
       },
+      pricing: {
+        source: state.pricingTable === null ? 'builtin' : 'models.dev',
+        at: state.pricingAt,
+        error: state.pricingError,
+        models: state.pricingTable === null ? 0 : Object.keys(state.pricingTable).length,
+      },
+      routes: state.routeHints,
       scanning: state.loading !== null,
       progress: state.progress,
       error: state.error,
