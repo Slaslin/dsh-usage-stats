@@ -9,7 +9,7 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-usage-stats',
+  id: '@tian12317/dsh-usage-stats',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
