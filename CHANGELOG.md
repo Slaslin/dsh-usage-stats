@@ -3,6 +3,18 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.6.0 — 2026-12-02
+
+Layout hardening.
+
+- Sections no longer shrink inside the view flex column, so the request log can
+  no longer collapse to zero height (that is why the rows disappeared while the
+  pager stayed visible).
+- The page keeps its own scroll area with a stable scrollbar gutter, which stops
+  the resize loop that could abort the first paint and leave the tab blank.
+- An error boundary wraps the tab: a render failure now shows the stack instead
+  of an empty panel.
+
 ## 0.5.0 — 2026-12-02
 
 Reading a long list without a spreadsheet.

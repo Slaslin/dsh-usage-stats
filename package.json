@@ -1,6 +1,6 @@
 {
   "name": "@tian12317/dsh-usage-stats",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Usage statistics for DeepSeek Harness: a 鐢ㄩ噺/Usage tab with per-request tokens, cache hit, estimated cost, speed and first-token time from Harness, Codex CLI and Claude Code, plus provider quota and a filterable trend chart.",
   "keywords": [
     "deepseek-harness",
