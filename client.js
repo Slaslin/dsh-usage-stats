@@ -15,8 +15,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const { useCallback, useEffect, useMemo, useRef, useState } = React;
 
-    const NS = 'usage-stats';
-    const DATA_PATH = '/dsh-usage-stats/data';
+    const NS = 'usage-stats';    const DATA_PATH = '/dsh-usage-stats/data';
     const HOUR = 3600000;
     const DAY = 86400000;
 
@@ -78,7 +77,11 @@ window.__ModuleLoader__.load({
         'table.ttft': 'First token',
         'table.duration': 'Total',
         'table.empty': 'No requests in this range.',
-        'table.capped': 'Newest {count} requests only.',
+        'table.total': '{count} requests',
+        'table.capped': '{count} of {total} requests loaded',
+        'table.pageOf': 'Page {page} / {pages}',
+        'table.perPage': 'Rows per page',
+        'table.perPageOption': '{size} / page',
         'state.loading': 'Reading local session logs…',
         'state.error': 'Could not read usage data: {message}',
         'unit.perSecond': '{value} tok/s',
@@ -142,7 +145,11 @@ window.__ModuleLoader__.load({
         'table.ttft': '首字',
         'table.duration': '总耗时',
         'table.empty': '这个时间范围还没有请求记录。',
-        'table.capped': '仅显示最近 {count} 条请求。',
+        'table.total': '共 {count} 条',
+        'table.capped': '共 {total} 条，已载入最近 {count} 条',
+        'table.pageOf': '第 {page} / {pages} 页',
+        'table.perPage': '每页条数',
+        'table.perPageOption': '每页 {size} 条',
         'state.loading': '正在读取本地会话日志…',
         'state.error': '读取用量数据失败：{message}',
         'unit.perSecond': '{value} tok/s',
@@ -259,7 +266,7 @@ window.__ModuleLoader__.load({
 
     const STYLES = `
 .dsus-page { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
-  height: 100%; min-height: 0; padding: 16px 22px 26px; overflow: auto;
+  min-height: 100%; padding: 16px 22px 26px;
   color: var(--dsw-alias-label-secondary);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
@@ -313,7 +320,7 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-tooltip-label, #fff); font-size: 11px; line-height: 16px;
   white-space: nowrap; transform: translate(-50%, -100%); }
 .dsus-tableWrap { border: 0.5px solid var(--dsw-alias-border-l1); border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1); overflow: auto; max-height: 42vh; }
+  background: var(--dsw-alias-bg-layer-1); overflow: auto; max-height: 420px; }
 .dsus-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .dsus-table th { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1);
   text-align: left; font-weight: 500; color: var(--dsw-alias-label-tertiary);
@@ -325,6 +332,15 @@ window.__ModuleLoader__.load({
 .dsus-model { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .dsus-src { display: inline-flex; align-items: center; gap: 5px; }
 .dsus-srcDot { width: 7px; height: 7px; border-radius: 50%; }
+.dsus-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 12px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.dsus-page { min-width: 26px; height: 24px; padding: 0 6px; border: 0.5px solid transparent;
+  border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.dsus-page:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsus-page[aria-current='page'] { background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
+.dsus-page:disabled { opacity: 0.4; cursor: default; }
 .dsus-empty { padding: 30px 10px; text-align: center; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
 .dsus-err { color: var(--dsw-alias-state-error-primary); }
 `;
@@ -424,8 +440,7 @@ window.__ModuleLoader__.load({
               left: `${(active.x / width) * 100}%`,
               top: `${(active.y / height) * 100 - 2}%`,
             },
-          },
-          `${labelOf(active.entry.ts)} · ${formatValue(valueOf(active.entry))} · ${formatCost(active.entry.cost)} · ${active.entry.calls}`)
+          }, `${labelOf(active.entry.ts)} · ${formatValue(valueOf(active.entry))}`)
           : null);
     }
 
@@ -479,6 +494,8 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null);
       const [nonce, setNonce] = useState(0);
       const [tick, setTick] = useState(() => Date.now());
+      const [page, setPage] = useState(1);
+      const [pageSize, setPageSize] = useState(20);
 
       useEffect(() => {
         const timer = setInterval(() => setTick(Date.now()), 30000);
@@ -510,7 +527,7 @@ window.__ModuleLoader__.load({
           signal: controller ? controller.signal : undefined,
         })
           .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
-          .then(payload => { if (!cancelled) setData(payload); })
+          .then(payload => { if (!cancelled) { setData(payload); setPage(1); } })
           .catch(cause => { if (!cancelled && cause.name !== 'AbortError') setError(cause.message); });
         return () => { cancelled = true; if (controller) controller.abort(); };
       }, [query, nonce]);
@@ -524,6 +541,18 @@ window.__ModuleLoader__.load({
       const scanning = data !== null && data.scanning === true;
       const progress = data && data.progress ? data.progress : null;
       const hourly = data && data.range ? data.range.hourly === true : false;
+      const stepsTotal = data && Number.isFinite(data.stepsTotal) ? data.stepsTotal : steps.length;
+      const pageCount = Math.max(1, Math.ceil(steps.length / pageSize));
+      const currentPage = Math.min(Math.max(1, page), pageCount);
+      const pageSteps = steps.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+      const pageNumbers = (() => {
+        const out = []
+        for (let index = 1; index <= pageCount; index += 1) {
+          if (index === 1 || index === pageCount || Math.abs(index - currentPage) <= 1) out.push(index)
+          else if (out[out.length - 1] !== -1) out.push(-1)
+        }
+        return out
+      })();
 
       const setRangeAndReset = next => {
         setRange(next);
@@ -628,7 +657,10 @@ window.__ModuleLoader__.load({
               h(TrendChart, { series, metric, hourly, t })),
             h('div', { className: 'dsus-panelHead' },
               h('span', { className: 'dsus-panelTitle' }, t('table.title')),
-              h('span', { className: 'dsus-note' }, steps.length >= 400 ? t('table.capped', { count: steps.length }) : '')),
+              h('span', { className: 'dsus-note' },
+                steps.length >= stepsTotal
+                  ? t('table.total', { count: stepsTotal })
+                  : t('table.capped', { count: steps.length, total: stepsTotal }))),
             h('div', { className: 'dsus-tableWrap' },
               steps.length === 0
                 ? h('div', { className: 'dsus-empty' }, t('table.empty'))
@@ -646,7 +678,7 @@ window.__ModuleLoader__.load({
                     h('th', { className: 'dsus-num' }, t('table.speed')),
                     h('th', { className: 'dsus-num' }, t('table.ttft')),
                     h('th', { className: 'dsus-num' }, t('table.duration')))),
-                  h('tbody', {}, steps.map((step, index) => {
+                  h('tbody', {}, pageSteps.map((step, index) => {
                     const prompt = step.input + step.cacheRead + step.cacheWrite;
                     const hit = prompt > 0 ? (step.cacheRead / prompt) * 100 : null;
                     const speed = step.duration !== null && step.duration > 0 && step.output > 0
@@ -665,7 +697,39 @@ window.__ModuleLoader__.load({
                       h('td', { className: 'dsus-num' }, speed === null ? '—' : t('unit.perSecond', { value: Math.round(speed) })),
                       h('td', { className: 'dsus-num' }, formatMs(step.ttft, t)),
                       h('td', { className: 'dsus-num' }, formatMs(step.duration, t)));
-                  }))))));
+                  })))),
+            steps.length > 0
+              ? h('div', { className: 'dsus-pager' },
+                h('span', { className: 'dsus-note' }, t('table.pageOf', { page: currentPage, pages: pageCount })),
+                h('span', { className: 'dsus-spacer' }),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  disabled: currentPage <= 1,
+                  onClick: () => setPage(currentPage - 1),
+                }, '‹'),
+                pageNumbers.map((number, index) => (number === -1
+                  ? h('span', { key: `gap-${index}`, className: 'dsus-note' }, '…')
+                  : h('button', {
+                    key: number,
+                    type: 'button',
+                    className: 'dsus-page',
+                    'aria-current': number === currentPage ? 'page' : undefined,
+                    onClick: () => setPage(number),
+                  }, String(number)))),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  disabled: currentPage >= pageCount,
+                  onClick: () => setPage(currentPage + 1),
+                }, '›'),
+                h('select', {
+                  className: 'dsus-select',
+                  value: pageSize,
+                  'aria-label': t('table.perPage'),
+                  onChange: event => { setPageSize(Number(event.target.value)); setPage(1); },
+                }, [20, 50, 100].map(size => h('option', { key: size, value: size }, t('table.perPageOption', { size })))))
+              : null));
     }
 
     return {

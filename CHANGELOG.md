@@ -3,6 +3,19 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.5.0 — 2026-12-02
+
+Reading a long list without a spreadsheet.
+
+- The trend tooltip now shows **only the metric you selected** — tokens, requests
+  or cost — instead of all three at once.
+- The request log is **paginated**: 20 rows per page by default (20 / 50 / 100),
+  numbered pages with ellipses, previous/next, and a “共 N 条，已载入最近 M 条”
+  header so the sample size is never implied.
+- The page no longer scrolls itself inside the view; that nested scroller made
+  the renderer abort the first paint (a `ResizeObserver` loop), which is why the
+  tab could come up blank. The table keeps its own 420 px scroll area.
+
 ## 0.4.0 — 2026-12-02
 
 Filter correctness and provenance.

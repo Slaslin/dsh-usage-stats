@@ -823,6 +823,7 @@ function createReader(ctx, config) {
       last24h: { cost: dayCost, calls: dayCalls, tokens: dayTokens },
       series,
       steps: steps.slice(0, maxSteps),
+      stepsTotal: steps.length,
       sources: SOURCES.map(id => ({ id, calls: bySource.get(id) ?? 0 })),
       facets: {
         providers: [...facetProviders.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count),
