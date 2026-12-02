@@ -3,6 +3,20 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.4.0 — 2026-12-02
+
+Filter correctness and provenance.
+
+- **The today and last-24-hour cards now follow the source, provider and model
+  filters.** Picking Codex shows Codex's spend for today, not everybody's; only
+  the range chips (今天 / 24 h / 7 d / 30 d / all) leave those two cards alone.
+- The Harness source is labelled **DeepSeek Harness**, so another harness can sit
+  beside it without ambiguity.
+- Every request row carries its provenance: hover the source cell to see the
+  session id (Harness) or the rollout / transcript filename (Codex, Claude), so a
+  surprising row can be traced back to the log it came from.
+- Ledger entries store that `ref`, so provenance survives rescans.
+
 ## 0.3.0 — 2026-12-01
 
 Provider identity and price sync.

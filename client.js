@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
         'range.from': 'From',
         'range.to': 'To',
         'source.all': 'All',
-        'source.dsh': 'Harness',
+        'source.dsh': 'DeepSeek Harness',
         'source.codex': 'Codex',
         'source.claude': 'Claude Code',
         'filter.provider': 'Provider',
@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
         'range.from': '从',
         'range.to': '至',
         'source.all': '全部',
-        'source.dsh': 'Harness',
+        'source.dsh': 'DeepSeek Harness',
         'source.codex': 'Codex',
         'source.claude': 'Claude Code',
         'filter.provider': '供应商',
@@ -439,7 +439,7 @@ window.__ModuleLoader__.load({
     function SourceDot({ source }) {
       return h('span', { className: 'dsus-src' },
         h('span', { className: 'dsus-srcDot', style: { background: SOURCE_TONE[source] ?? 'currentColor' } }),
-        source === 'dsh' ? 'Harness' : source === 'codex' ? 'Codex' : 'Claude');
+        source === 'dsh' ? 'DeepSeek Harness' : source === 'codex' ? 'Codex' : 'Claude');
     }
 
     function QuotaStrip({ quota, t, tick }) {
@@ -654,7 +654,7 @@ window.__ModuleLoader__.load({
                       : null;
                     return h('tr', { key: `${step.ts}-${index}` },
                       h('td', {}, formatClock(step.ts)),
-                      h('td', {}, h(SourceDot, { source: step.source })),
+                      h('td', { title: typeof step.ref === 'string' ? step.ref : undefined }, h(SourceDot, { source: step.source })),
                       h('td', { className: 'dsus-model', title: step.model }, step.model || '—'),
                       h('td', {}, step.provider === 'unknown' || step.provider === '' ? t('provider.unknown') : step.provider),
                       h('td', { className: 'dsus-num' }, formatTokens(step.input)),

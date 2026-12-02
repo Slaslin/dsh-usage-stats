@@ -584,7 +584,7 @@ function createReader(ctx, config) {
       progress.done += 1
       let records = []
       try { records = await reader(file) } catch { records = [] }
-      cache[file] = { size: stat.size, mtimeMs: stat.mtimeMs, records }
+      cache[file] = { size: stat.size, mtimeMs: stat.mtimeMs, ref: file.split(/[\\/]/).pop(), records }
       parsed += 1
       if (parsed % 8 === 0) progress.phase = `${source} ${progress.done}/${progress.total}`
     }
@@ -623,10 +623,10 @@ function createReader(ctx, config) {
       progress.done += 1
       try {
         const { records } = await readDshSession(persistence, id)
-        cache[id] = { stamp, records }
+        cache[id] = { stamp, ref: id, records }
         debug.opened += 1
       } catch (error) {
-        cache[id] = { stamp, records: [] }
+        cache[id] = { stamp, ref: id, records: [] }
         debug.failed += 1
         if (debug.firstError === null) debug.firstError = String(error?.message ?? error)
       }
@@ -672,15 +672,23 @@ function createReader(ctx, config) {
     return scan()
   }
 
+  /**
+   * Every cached record as `{ record, ref }`, where `ref` identifies the file or
+   * session it was read from so any row can be traced back to its log.
+   */
   function allRecords() {
-    const records = []
-    for (const entry of Object.values(state.ledger.files)) {
-      if (Array.isArray(entry.records)) records.push(...entry.records)
+    const out = []
+    for (const [file, entry] of Object.entries(state.ledger.files)) {
+      if (!Array.isArray(entry.records)) continue
+      const ref = entry.ref ?? file.split(/[\\/]/).pop()
+      for (const record of entry.records) out.push({ record, ref })
     }
-    for (const entry of Object.values(state.ledger.dsh)) {
-      if (Array.isArray(entry.records)) records.push(...entry.records)
+    for (const [id, entry] of Object.entries(state.ledger.dsh)) {
+      if (!Array.isArray(entry.records)) continue
+      const ref = entry.ref ?? id
+      for (const record of entry.records) out.push({ record, ref })
     }
-    return records
+    return out
   }
 
   /** Quota probes declared in the bundle config (endpoint + credential ref). */
@@ -761,19 +769,22 @@ function createReader(ctx, config) {
     const dayStart = midnight.getTime()
     const dayAgo = now - 86400000
 
-    for (const [ts, src, model, route, uncached, cached, cacheWrite, output, duration, ttft] of allRecords()) {
-      const price = resolvePrice(model)
-      const callCost = (uncached * price.in + cached * price.cacheRead + cacheWrite * price.in + output * price.out) / 1e6
-      const callTokens = uncached + cached + cacheWrite + output
-      if (ts >= dayStart) { todayCost += callCost; todayCalls += 1; todayTokens += callTokens }
-      if (ts >= dayAgo) { dayCost += callCost; dayCalls += 1; dayTokens += callTokens }
-      if (ts < from || ts > to) continue
+    for (const { record, ref } of allRecords()) {
+      const [ts, src, model, route, uncached, cached, cacheWrite, output, duration, ttft] = record
       if (source !== 'all' && src !== source) continue
       const provider = labelFor(route, model) || 'unknown'
       facetProviders.set(provider, (facetProviders.get(provider) ?? 0) + 1)
       facetModels.set(model || 'unknown', (facetModels.get(model || 'unknown') ?? 0) + 1)
       if (modelFilter !== 'all' && (model || 'unknown') !== modelFilter) continue
       if (providerFilter !== 'all' && provider !== providerFilter) continue
+      const price = resolvePrice(model)
+      const callCost = (uncached * price.in + cached * price.cacheRead + cacheWrite * price.in + output * price.out) / 1e6
+      const callTokens = uncached + cached + cacheWrite + output
+      // The today / last-24-hour cards follow the same source, provider and
+      // model filters as everything else; only the range chips leave them alone.
+      if (ts >= dayStart) { todayCost += callCost; todayCalls += 1; todayTokens += callTokens }
+      if (ts >= dayAgo) { dayCost += callCost; dayCalls += 1; dayTokens += callTokens }
+      if (ts < from || ts > to) continue
       bySource.set(src, (bySource.get(src) ?? 0) + 1)
       cost += callCost
       calls += 1
@@ -790,7 +801,7 @@ function createReader(ctx, config) {
       bucket.cost += callCost
       bucket.calls += 1
       buckets.set(bucketStart, bucket)
-      steps.push({ ts, source: src, model, provider, input: uncached, cacheRead: cached, cacheWrite, output, cost: callCost, duration, ttft: ttft ?? null })
+      steps.push({ ts, source: src, model, provider, ref, input: uncached, cacheRead: cached, cacheWrite, output, cost: callCost, duration, ttft: ttft ?? null })
     }
     steps.sort((a, b) => b.ts - a.ts)
     const series = [...buckets.values()].sort((a, b) => a.ts - b.ts)
