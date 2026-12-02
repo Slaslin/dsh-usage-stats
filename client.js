@@ -266,8 +266,7 @@ window.__ModuleLoader__.load({
 
     const STYLES = `
 .dsus-page { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
-  height: 100%; min-height: 0; overflow-y: scroll; overflow-x: hidden;
-  scrollbar-gutter: stable; padding: 14px 22px 26px;
+  overflow: visible; padding: 12px 20px 16px;
   color: var(--dsw-alias-label-secondary);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
@@ -315,7 +314,7 @@ window.__ModuleLoader__.load({
   margin-bottom: 6px; flex: 0 0 auto; }
 .dsus-panelTitle { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-primary); }
 .dsus-chartWrap { position: relative; }
-.dsus-chart { display: block; width: 100%; height: 210px; }
+.dsus-chart { display: block; width: 100%; height: 140px; }
 .dsus-chart text { fill: var(--dsw-alias-label-tertiary); font-size: 10px; }
 .dsus-tip { position: absolute; pointer-events: none; z-index: 2; padding: 6px 9px;
   border-radius: 8px; background: var(--dsw-alias-tooltip-bg, rgba(20,22,26,.92));
@@ -323,7 +322,7 @@ window.__ModuleLoader__.load({
   white-space: nowrap; transform: translate(-50%, -100%); }
 .dsus-tableWrap { border: 0.5px solid var(--dsw-alias-border-l1); border-radius: 12px;
   background: var(--dsw-alias-bg-layer-1); overflow: auto;
-  flex: 0 0 auto; max-height: 46vh; min-height: 180px; }
+  flex: 0 0 auto; max-height: 200px; min-height: 120px; }
 .dsus-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .dsus-table th { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1);
   text-align: left; font-weight: 500; color: var(--dsw-alias-label-tertiary);
@@ -337,6 +336,7 @@ window.__ModuleLoader__.load({
 .dsus-srcDot { width: 7px; height: 7px; border-radius: 50%; }
 .dsus-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto;
   padding: 8px 12px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.dsus-pagerInline { padding: 0; border-top: 0; justify-content: flex-end; }
 .dsus-page { min-width: 26px; height: 24px; padding: 0 6px; border: 0.5px solid transparent;
   border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
   font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -371,7 +371,7 @@ window.__ModuleLoader__.load({
       const [hover, setHover] = useState(null);
       const wrapRef = useRef(null);
       const width = 1000;
-      const height = 210;
+      const height = 150;
       const padLeft = 46;
       const padRight = 12;
       const padTop = 12;
@@ -660,10 +660,39 @@ window.__ModuleLoader__.load({
               h(TrendChart, { series, metric, hourly, t })),
             h('div', { className: 'dsus-panelHead' },
               h('span', { className: 'dsus-panelTitle' }, t('table.title')),
-              h('span', { className: 'dsus-note' },
-                steps.length >= stepsTotal
-                  ? t('table.total', { count: stepsTotal })
-                  : t('table.capped', { count: steps.length, total: stepsTotal }))),
+              h('span', { className: 'dsus-pager dsus-pagerInline' },
+                h('span', { className: 'dsus-note' },
+                  steps.length >= stepsTotal
+                    ? t('table.total', { count: stepsTotal })
+                    : t('table.capped', { count: steps.length, total: stepsTotal })),
+                h('span', { className: 'dsus-note' }, t('table.pageOf', { page: currentPage, pages: pageCount })),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  disabled: currentPage <= 1,
+                  onClick: () => setPage(currentPage - 1),
+                }, '‹'),
+                pageNumbers.map((number, index) => (number === -1
+                  ? h('span', { key: `gap-${index}`, className: 'dsus-note' }, '…')
+                  : h('button', {
+                    key: number,
+                    type: 'button',
+                    className: 'dsus-page',
+                    'aria-current': number === currentPage ? 'page' : undefined,
+                    onClick: () => setPage(number),
+                  }, String(number)))),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  disabled: currentPage >= pageCount,
+                  onClick: () => setPage(currentPage + 1),
+                }, '›'),
+                h('select', {
+                  className: 'dsus-select',
+                  value: pageSize,
+                  'aria-label': t('table.perPage'),
+                  onChange: event => { setPageSize(Number(event.target.value)); setPage(1); },
+                }, [20, 50, 100].map(size => h('option', { key: size, value: size }, t('table.perPageOption', { size })))))),
             h('div', { className: 'dsus-tableWrap' },
               steps.length === 0
                 ? h('div', { className: 'dsus-empty' }, t('table.empty'))
@@ -700,39 +729,7 @@ window.__ModuleLoader__.load({
                       h('td', { className: 'dsus-num' }, speed === null ? '—' : t('unit.perSecond', { value: Math.round(speed) })),
                       h('td', { className: 'dsus-num' }, formatMs(step.ttft, t)),
                       h('td', { className: 'dsus-num' }, formatMs(step.duration, t)));
-                  })))),
-            steps.length > 0
-              ? h('div', { className: 'dsus-pager' },
-                h('span', { className: 'dsus-note' }, t('table.pageOf', { page: currentPage, pages: pageCount })),
-                h('span', { className: 'dsus-spacer' }),
-                h('button', {
-                  type: 'button',
-                  className: 'dsus-page',
-                  disabled: currentPage <= 1,
-                  onClick: () => setPage(currentPage - 1),
-                }, '‹'),
-                pageNumbers.map((number, index) => (number === -1
-                  ? h('span', { key: `gap-${index}`, className: 'dsus-note' }, '…')
-                  : h('button', {
-                    key: number,
-                    type: 'button',
-                    className: 'dsus-page',
-                    'aria-current': number === currentPage ? 'page' : undefined,
-                    onClick: () => setPage(number),
-                  }, String(number)))),
-                h('button', {
-                  type: 'button',
-                  className: 'dsus-page',
-                  disabled: currentPage >= pageCount,
-                  onClick: () => setPage(currentPage + 1),
-                }, '›'),
-                h('select', {
-                  className: 'dsus-select',
-                  value: pageSize,
-                  'aria-label': t('table.perPage'),
-                  onChange: event => { setPageSize(Number(event.target.value)); setPage(1); },
-                }, [20, 50, 100].map(size => h('option', { key: size, value: size }, t('table.perPageOption', { size })))))
-              : null));
+                  }))))));
     }
     class ViewErrorBoundary extends React.Component {
       constructor(props) {

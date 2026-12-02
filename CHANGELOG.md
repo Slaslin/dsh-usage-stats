@@ -3,6 +3,18 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.7.0 — 2026-12-02
+
+Fits the view without a nested scroller.
+
+- The page no longer sets its own height or scroll: it flows inside the view,
+  which removes the `ResizeObserver` loop that could abort the first paint and
+  leave the tab half-drawn.
+- The trend chart is 140 px and the request table 200 px, so the cards, quota,
+  chart and log all sit above the composer.
+- Pagination moved into the log header (`共 N 条 · 第 1 / 20 页 ‹ 1 2 … 20 › ·
+  每页 20 条`), so the controls stay visible even when the table scrolls.
+
 ## 0.6.0 — 2026-12-02
 
 Layout hardening.
