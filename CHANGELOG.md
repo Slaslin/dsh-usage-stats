@@ -3,6 +3,20 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.10.0 — 2026-12-21
+
+The scroll box the app expects.
+
+- Replaced the `height:100% + overflow` page (which blanked the tab: the host's
+  resize handling aborted the render) with the pattern the bundled Trajectory
+  view uses: the root is `flex:1 1 0; min-height:0; overflow:hidden` and an
+  inner pane takes `flex:1; min-height:0; overflow-y:auto`.
+- Opening the tab now resets that inner pane to the top (`scrollTop = 0`), so it
+  no longer starts mid-page after a reload or tab switch.
+- The log renders all 20 rows of the current page in the scroll flow; the
+  196 px bottom padding keeps the last rows and pager above the pinned
+  composer.
+
 ## 0.9.0 — 2026-12-21
 
 Scroll the whole log under a pinned composer.

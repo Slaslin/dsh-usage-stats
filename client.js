@@ -281,12 +281,14 @@ window.__ModuleLoader__.load({
     }
 
     const STYLES = `
-.dsus-page { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
-  height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  scrollbar-gutter: stable; padding: 12px 20px 196px;
+.dsus-page { display: flex; flex-direction: column; box-sizing: border-box;
+  flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden;
   color: var(--dsw-alias-label-secondary);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
+.dsus-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
+  padding: 12px 20px 196px; }
 .dsus-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto; }
 .dsus-title { font-size: 15px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-right: 2px; }
 .dsus-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px;
@@ -517,12 +519,18 @@ window.__ModuleLoader__.load({
       const [page, setPage] = useState(1);
       const [pageSize, setPageSize] = useState(20);
       const rootRef = useRef(null);
+      const scrollRef = useRef(null);
       const scrolledTopRef = useRef(false);
 
-      // The conversation view keeps the scroll position of the chat, which sits
-      // at the bottom — land the usage tab at the top instead of the pager.
+      // Land at the top: the browser or the shared view may keep the scroll
+      // position of the conversation, so reset our own scroll box once.
       useEffect(() => {
         if (scrolledTopRef.current) return;
+        if (scrollRef.current !== null && scrollRef.current !== undefined) {
+          scrollRef.current.scrollTop = 0;
+          scrolledTopRef.current = true;
+          return;
+        }
         let node = rootRef.current;
         while (node !== null && node !== undefined) {
           const style = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
@@ -606,6 +614,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'dsus-page', ref: rootRef },
         h('style', { key: 'style' }, STYLES),
+        h('div', { className: 'dsus-scroll', ref: scrollRef },
         h('div', { className: 'dsus-bar' },
           h('span', { className: 'dsus-title' }, t('page.title')),
           h('span', { className: 'dsus-group', role: 'group' },
@@ -770,7 +779,7 @@ window.__ModuleLoader__.load({
                       h('td', { className: 'dsus-num' }, speed === null ? '—' : t('unit.perSecond', { value: Math.round(speed) })),
                       h('td', { className: 'dsus-num' }, formatMs(step.ttft, t)),
                       h('td', { className: 'dsus-num' }, formatMs(step.duration, t)));
-                  }))))));
+                  })))))));
     }
     function useTodaySpend() {
       const [today, setToday] = useState(null)
