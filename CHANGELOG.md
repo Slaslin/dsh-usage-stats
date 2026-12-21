@@ -3,6 +3,21 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.8.0 — 2026-12-21
+
+Range-consistent KPIs and today's spend beside the composer.
+
+- The KPI row now follows the selected range only: one spend card labelled for
+  that range (今日消耗 / 近 24 小时消耗 / 近 7 天消耗 / 近 30 天消耗 / 全部消耗 /
+  区间消耗), then requests, tokens, cache-hit rate and output speed. The fixed
+  “today” and “last 24 h” cards are gone, so a 7-day view no longer mixes in
+  today's numbers.
+- Opening the Usage tab scrolls the view back to the top instead of starting
+  where the chat left off.
+- New **今日消费** chip next to the context meter under the composer, fed by a
+  lightweight `?summary=1` host response (today + last 24 h only) and refreshed
+  every 60 s and on window focus.
+
 ## 0.7.0 — 2026-12-02
 
 Fits the view without a nested scroller.

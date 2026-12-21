@@ -842,7 +842,32 @@ function createReader(ctx, config) {
     }
   }
 
-  return { ensureFresh, report, scan, state, fetchQuota }
+  /** Lightweight today / last-24h totals for the composer chip. */
+  function summary() {
+    const now = Date.now()
+    const midnight = new Date(now)
+    midnight.setHours(0, 0, 0, 0)
+    const dayStart = midnight.getTime()
+    const dayAgo = now - 86400000
+    let todayCost = 0, todayCalls = 0, todayTokens = 0
+    let dayCost = 0, dayCalls = 0, dayTokens = 0
+    for (const { record } of allRecords()) {
+      const [ts, , model, , uncached, cached, cacheWrite, output] = record
+      const price = resolvePrice(model)
+      const callCost = (uncached * price.in + cached * price.cacheRead + cacheWrite * price.in + output * price.out) / 1e6
+      const callTokens = uncached + cached + cacheWrite + output
+      if (ts >= dayStart) { todayCost += callCost; todayCalls += 1; todayTokens += callTokens }
+      if (ts >= dayAgo) { dayCost += callCost; dayCalls += 1; dayTokens += callTokens }
+    }
+    return {
+      ok: true,
+      generatedAt: now,
+      today: { cost: todayCost, calls: todayCalls, tokens: todayTokens },
+      last24h: { cost: dayCost, calls: dayCalls, tokens: dayTokens },
+    }
+  }
+
+  return { ensureFresh, report, scan, state, fetchQuota, summary }
 }
 
 export const inject = ['webServer', 'sessionPersistence', 'credentials']
@@ -868,10 +893,11 @@ export function apply(ctx, config) {
         model: url.searchParams.get('model') ?? 'all',
       }
       const force = url.searchParams.get('force') === '1'
+      const summaryOnly = url.searchParams.get('summary') === '1'
       const work = force ? reader.scan() : reader.ensureFresh()
       work.then(async () => {
-        const payload = reader.report(query)
-        payload.quota = await reader.fetchQuota()
+        const payload = summaryOnly ? reader.summary() : reader.report(query)
+        if (!summaryOnly) payload.quota = await reader.fetchQuota()
         const body = JSON.stringify(payload)
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(body) })
         res.end(body)

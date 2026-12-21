@@ -46,6 +46,14 @@ window.__ModuleLoader__.load({
         'kpi.today': 'Today',
         'kpi.24h': 'Last 24 h',
         'kpi.cost': 'Estimated cost',
+        'cost.today': 'Today spend',
+        'cost.24h': 'Last 24 h spend',
+        'cost.7d': 'Last 7 days spend',
+        'cost.30d': 'Last 30 days spend',
+        'cost.all': 'All-time spend',
+        'cost.custom': 'Range spend',
+        'dock.today': 'Today {cost}',
+        'dock.todayTitle': "Today's estimated spend across DeepSeek Harness, Codex CLI and Claude Code",
         'kpi.calls': 'Requests',
         'kpi.tokens': 'Tokens',
         'kpi.cacheHit': 'Cache hit',
@@ -114,6 +122,14 @@ window.__ModuleLoader__.load({
         'kpi.today': '今日消耗',
         'kpi.24h': '近 24 小时',
         'kpi.cost': '总成本（估算）',
+        'cost.today': '今日消耗',
+        'cost.24h': '近 24 小时消耗',
+        'cost.7d': '近 7 天消耗',
+        'cost.30d': '近 30 天消耗',
+        'cost.all': '全部消耗',
+        'cost.custom': '区间消耗',
+        'dock.today': '今日消费 {cost}',
+        'dock.todayTitle': '今日 DeepSeek Harness / Codex CLI / Claude Code 的估算总花费',
         'kpi.calls': '总请求数',
         'kpi.tokens': '真实消耗 Tokens',
         'kpi.cacheHit': '缓存命中率',
@@ -499,6 +515,25 @@ window.__ModuleLoader__.load({
       const [tick, setTick] = useState(() => Date.now());
       const [page, setPage] = useState(1);
       const [pageSize, setPageSize] = useState(20);
+      const rootRef = useRef(null);
+      const scrolledTopRef = useRef(false);
+
+      // The conversation view keeps the scroll position of the chat, which sits
+      // at the bottom — land the usage tab at the top instead of the pager.
+      useEffect(() => {
+        if (scrolledTopRef.current) return;
+        let node = rootRef.current;
+        while (node !== null && node !== undefined) {
+          const style = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
+          const scrollable = style !== null && /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+          if (scrollable) {
+            node.scrollTop = 0;
+            scrolledTopRef.current = true;
+            break;
+          }
+          node = node.parentElement;
+        }
+      }, [data]);
 
       useEffect(() => {
         const timer = setInterval(() => setTick(Date.now()), 30000);
@@ -568,7 +603,7 @@ window.__ModuleLoader__.load({
         setRange('custom');
       };
 
-      return h('div', { className: 'dsus-page' },
+      return h('div', { className: 'dsus-page', ref: rootRef },
         h('style', { key: 'style' }, STYLES),
         h('div', { className: 'dsus-bar' },
           h('span', { className: 'dsus-title' }, t('page.title')),
@@ -635,15 +670,20 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'dsus-empty' }, t('state.loading'))
           : h(React.Fragment, null,
             h('div', { className: 'dsus-cards' },
-              h(KpiCard, { label: t('kpi.today'), value: formatCost(today.cost), sub: `${new Intl.NumberFormat(locale).format(today.calls)} · ${formatTokens(today.tokens)}` }),
-              h(KpiCard, { label: t('kpi.24h'), value: formatCost(last24h.cost), sub: `${new Intl.NumberFormat(locale).format(last24h.calls)} · ${formatTokens(last24h.tokens)}` }),
-              h(KpiCard, { label: t('kpi.cost'), value: formatCost(kpis.cost) }),
+              h(KpiCard, {
+                label: t(`cost.${range}`),
+                value: formatCost(kpis.cost),
+                sub: `${new Intl.NumberFormat(locale).format(kpis.calls)} · ${formatTokens(kpis.tokens)}`,
+              }),
               h(KpiCard, { label: t('kpi.calls'), value: new Intl.NumberFormat(locale).format(kpis.calls) }),
               h(KpiCard, { label: t('kpi.tokens'), value: formatTokens(kpis.tokens), sub: `${t('table.output')} ${formatTokens(kpis.outputTokens)}` }),
               h(KpiCard, {
                 label: t('kpi.cacheHit'),
                 value: kpis.cacheHit === null ? '—' : `${kpis.cacheHit.toFixed(1)}%`,
-                sub: kpis.speed === null ? undefined : t('unit.perSecond', { value: Math.round(kpis.speed) }),
+              }),
+              h(KpiCard, {
+                label: t('kpi.speed'),
+                value: kpis.speed === null ? '—' : t('unit.perSecond', { value: Math.round(kpis.speed) }),
               })),
             h(QuotaStrip, { quota: data.quota, t, tick }),
             h('div', { className: 'dsus-panel' },
@@ -731,6 +771,44 @@ window.__ModuleLoader__.load({
                       h('td', { className: 'dsus-num' }, formatMs(step.duration, t)));
                   }))))));
     }
+    function useTodaySpend() {
+      const [today, setToday] = useState(null)
+      useEffect(() => {
+        let cancelled = false
+        const load = () => {
+          fetch(`${DATA_PATH}?summary=1`, { headers: { accept: 'application/json' }, cache: 'no-store' })
+            .then(response => (response.ok ? response.json() : null))
+            .then(payload => { if (!cancelled && payload && payload.ok === true && payload.today) setToday(payload.today) })
+            .catch(() => { /* keep the last reading */ })
+        }
+        load()
+        const timer = setInterval(load, 60000)
+        const onFocus = () => load()
+        if (typeof window !== 'undefined') window.addEventListener('focus', onFocus)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus)
+        }
+      }, [])
+      return today
+    }
+
+    /** Today's estimated spend beside the composer's context meter. */
+    function TodaySpend(props) {
+      const t = useMemo(() => makeTranslate(props), [props])
+      const today = useTodaySpend()
+      if (today === null || !Number.isFinite(today.cost)) return null
+      return h('span', {
+        title: t('dock.todayTitle'),
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: '4px',
+          fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-tertiary)',
+          fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+        },
+      }, t('dock.today', { cost: formatCost(today.cost) }))
+    }
+
     class ViewErrorBoundary extends React.Component {
       constructor(props) {
         super(props)
@@ -774,6 +852,12 @@ window.__ModuleLoader__.load({
           label: activeLanguage() === 'zh' ? '用量' : 'Usage',
           locale: NS,
         }, UsageTab));
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'usage-today',
+          order: 10,
+          locale: NS,
+        }, TodaySpend));
       },
     };
   },
