@@ -3,6 +3,16 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.11.0 — 2026-12-21
+
+Pagination where the list ends; no dead space.
+
+- Moved the page controls from the log header to a row **below the table**
+  (`第 1 / 20 页 · ‹ 1 2 … 20 › · 每页 20 条`), so scrolling to the bottom lands
+  on the pager like a list should. The header keeps the count line.
+- Bottom padding of the scroll area dropped from 196 px to 16 px: the view area
+  already ends above the composer, so the 196 px was pure dead space.
+
 ## 0.10.0 — 2026-12-21
 
 The scroll box the app expects.

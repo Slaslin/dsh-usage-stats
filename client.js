@@ -88,6 +88,8 @@ window.__ModuleLoader__.load({
         'table.total': '{count} requests',
         'table.capped': '{count} of {total} requests loaded',
         'table.pageOf': 'Page {page} / {pages}',
+        'table.prev': 'Previous page',
+        'table.next': 'Next page',
         'table.perPage': 'Rows per page',
         'table.perPageOption': '{size} / page',
         'state.loading': 'Reading local session logs…',
@@ -164,6 +166,8 @@ window.__ModuleLoader__.load({
         'table.total': '共 {count} 条',
         'table.capped': '共 {total} 条，已载入最近 {count} 条',
         'table.pageOf': '第 {page} / {pages} 页',
+        'table.prev': '上一页',
+        'table.next': '下一页',
         'table.perPage': '每页条数',
         'table.perPageOption': '每页 {size} 条',
         'state.loading': '正在读取本地会话日志…',
@@ -288,7 +292,7 @@ window.__ModuleLoader__.load({
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
 .dsus-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
-  padding: 12px 20px 196px; }
+  padding: 12px 20px 16px; }
 .dsus-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto; }
 .dsus-title { font-size: 15px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-right: 2px; }
 .dsus-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px;
@@ -354,8 +358,7 @@ window.__ModuleLoader__.load({
 .dsus-src { display: inline-flex; align-items: center; gap: 5px; }
 .dsus-srcDot { width: 7px; height: 7px; border-radius: 50%; }
 .dsus-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto;
-  padding: 8px 12px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
-.dsus-pagerInline { padding: 0; border-top: 0; justify-content: flex-end; }
+  padding: 2px 2px 0; }
 .dsus-page { min-width: 26px; height: 24px; padding: 0 6px; border: 0.5px solid transparent;
   border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
   font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -710,39 +713,10 @@ window.__ModuleLoader__.load({
               h(TrendChart, { series, metric, hourly, t })),
             h('div', { className: 'dsus-panelHead' },
               h('span', { className: 'dsus-panelTitle' }, t('table.title')),
-              h('span', { className: 'dsus-pager dsus-pagerInline' },
-                h('span', { className: 'dsus-note' },
-                  steps.length >= stepsTotal
-                    ? t('table.total', { count: stepsTotal })
-                    : t('table.capped', { count: steps.length, total: stepsTotal })),
-                h('span', { className: 'dsus-note' }, t('table.pageOf', { page: currentPage, pages: pageCount })),
-                h('button', {
-                  type: 'button',
-                  className: 'dsus-page',
-                  disabled: currentPage <= 1,
-                  onClick: () => setPage(currentPage - 1),
-                }, '‹'),
-                pageNumbers.map((number, index) => (number === -1
-                  ? h('span', { key: `gap-${index}`, className: 'dsus-note' }, '…')
-                  : h('button', {
-                    key: number,
-                    type: 'button',
-                    className: 'dsus-page',
-                    'aria-current': number === currentPage ? 'page' : undefined,
-                    onClick: () => setPage(number),
-                  }, String(number)))),
-                h('button', {
-                  type: 'button',
-                  className: 'dsus-page',
-                  disabled: currentPage >= pageCount,
-                  onClick: () => setPage(currentPage + 1),
-                }, '›'),
-                h('select', {
-                  className: 'dsus-select',
-                  value: pageSize,
-                  'aria-label': t('table.perPage'),
-                  onChange: event => { setPageSize(Number(event.target.value)); setPage(1); },
-                }, [20, 50, 100].map(size => h('option', { key: size, value: size }, t('table.perPageOption', { size })))))),
+              h('span', { className: 'dsus-note' },
+                steps.length >= stepsTotal
+                  ? t('table.total', { count: stepsTotal })
+                  : t('table.capped', { count: steps.length, total: stepsTotal }))),
             h('div', { className: 'dsus-tableWrap' },
               steps.length === 0
                 ? h('div', { className: 'dsus-empty' }, t('table.empty'))
@@ -779,7 +753,41 @@ window.__ModuleLoader__.load({
                       h('td', { className: 'dsus-num' }, speed === null ? '—' : t('unit.perSecond', { value: Math.round(speed) })),
                       h('td', { className: 'dsus-num' }, formatMs(step.ttft, t)),
                       h('td', { className: 'dsus-num' }, formatMs(step.duration, t)));
-                  })))))));
+                  })))),
+            steps.length > 0
+              ? h('div', { className: 'dsus-pager' },
+                h('span', { className: 'dsus-note' }, t('table.pageOf', { page: currentPage, pages: pageCount })),
+                h('span', { className: 'dsus-spacer' }),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  'aria-label': t('table.prev'),
+                  disabled: currentPage <= 1,
+                  onClick: () => setPage(currentPage - 1),
+                }, '‹'),
+                pageNumbers.map((number, index) => (number === -1
+                  ? h('span', { key: `gap-${index}`, className: 'dsus-note' }, '…')
+                  : h('button', {
+                    key: number,
+                    type: 'button',
+                    className: 'dsus-page',
+                    'aria-current': number === currentPage ? 'page' : undefined,
+                    onClick: () => setPage(number),
+                  }, String(number)))),
+                h('button', {
+                  type: 'button',
+                  className: 'dsus-page',
+                  'aria-label': t('table.next'),
+                  disabled: currentPage >= pageCount,
+                  onClick: () => setPage(currentPage + 1),
+                }, '›'),
+                h('select', {
+                  className: 'dsus-select',
+                  value: pageSize,
+                  'aria-label': t('table.perPage'),
+                  onChange: event => { setPageSize(Number(event.target.value)); setPage(1); },
+                }, [20, 50, 100].map(size => h('option', { key: size, value: size }, t('table.perPageOption', { size })))))
+              : null)));
     }
     function useTodaySpend() {
       const [today, setToday] = useState(null)
