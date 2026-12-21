@@ -3,6 +3,19 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.12.0 — 2026-12-21
+
+Pagination buttons were inheriting the page container's own class.
+
+- The pager buttons used `class="dsus-page"`, the same class as the page root
+  (`flex:1 1 0; width:100%; overflow:hidden; …`), so every number/arrow was
+  stretched into a full-width flex column — the grey slivers and the white
+  “1” box that spanned the row. Buttons now use `dsus-pg` (inline-flex,
+  26×24, centred) and the root keeps `dsus-page`.
+- The pager is a card of its own (`bg-layer-1`, 0.5 px border, 12 px radius,
+  4 px gaps) matching the table, so it no longer reads as an unstyled strip
+  that changes shade with the hovered surface.
+
 ## 0.11.0 — 2026-12-21
 
 Pagination where the list ends; no dead space.

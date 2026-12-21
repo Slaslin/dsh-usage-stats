@@ -357,15 +357,17 @@ window.__ModuleLoader__.load({
 .dsus-model { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .dsus-src { display: inline-flex; align-items: center; gap: 5px; }
 .dsus-srcDot { width: 7px; height: 7px; border-radius: 50%; }
-.dsus-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto;
-  padding: 2px 2px 0; }
-.dsus-page { min-width: 26px; height: 24px; padding: 0 6px; border: 0.5px solid transparent;
+.dsus-pager { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 0 0 auto;
+  box-sizing: border-box; padding: 6px 10px; border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
+.dsus-pg { display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 24px; padding: 0 6px; border: 0.5px solid transparent;
   border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
   font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.dsus-page:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsus-page[aria-current='page'] { background: var(--dsw-alias-bg-layer-2);
+.dsus-pg:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsus-pg[aria-current='page'] { background: var(--dsw-alias-bg-layer-2);
   border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
-.dsus-page:disabled { opacity: 0.4; cursor: default; }
+.dsus-pg:disabled { opacity: 0.4; cursor: default; }
 .dsus-empty { padding: 30px 10px; text-align: center; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
 .dsus-err { color: var(--dsw-alias-state-error-primary); }
 `;
@@ -760,7 +762,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dsus-spacer' }),
                 h('button', {
                   type: 'button',
-                  className: 'dsus-page',
+                  className: 'dsus-pg',
                   'aria-label': t('table.prev'),
                   disabled: currentPage <= 1,
                   onClick: () => setPage(currentPage - 1),
@@ -770,13 +772,13 @@ window.__ModuleLoader__.load({
                   : h('button', {
                     key: number,
                     type: 'button',
-                    className: 'dsus-page',
+                    className: 'dsus-pg',
                     'aria-current': number === currentPage ? 'page' : undefined,
                     onClick: () => setPage(number),
                   }, String(number)))),
                 h('button', {
                   type: 'button',
-                  className: 'dsus-page',
+                  className: 'dsus-pg',
                   'aria-label': t('table.next'),
                   disabled: currentPage >= pageCount,
                   onClick: () => setPage(currentPage + 1),
