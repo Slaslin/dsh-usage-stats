@@ -3,6 +3,18 @@
 All notable changes to `dsh-usage-stats`. Versions follow semver and every
 release is tagged in git.
 
+## 0.9.0 — 2026-12-21
+
+Scroll the whole log under a pinned composer.
+
+- The usage page is its own scroll area again (inside the view area the host
+  sizes to the space above the overlay composer), with ~200 px bottom padding so
+  the last rows and the pager clear the composer.
+- The request table no longer has an inner 200 px scroll box: all 20 rows of a
+  page render in the page flow, so scrolling shows the full steps instead of a
+  two-row window.
+- The composer stays pinned by the host while the page scrolls underneath.
+
 ## 0.8.0 — 2026-12-21
 
 Range-consistent KPIs and today's spend beside the composer.

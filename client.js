@@ -282,7 +282,8 @@ window.__ModuleLoader__.load({
 
     const STYLES = `
 .dsus-page { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
-  overflow: visible; padding: 12px 20px 16px;
+  height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  scrollbar-gutter: stable; padding: 12px 20px 196px;
   color: var(--dsw-alias-label-secondary);
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
@@ -337,8 +338,8 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-tooltip-label, #fff); font-size: 11px; line-height: 16px;
   white-space: nowrap; transform: translate(-50%, -100%); }
 .dsus-tableWrap { border: 0.5px solid var(--dsw-alias-border-l1); border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1); overflow: auto;
-  flex: 0 0 auto; max-height: 200px; min-height: 120px; }
+  background: var(--dsw-alias-bg-layer-1); overflow-x: auto; overflow-y: visible;
+  flex: 0 0 auto; }
 .dsus-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .dsus-table th { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1);
   text-align: left; font-weight: 500; color: var(--dsw-alias-label-tertiary);
